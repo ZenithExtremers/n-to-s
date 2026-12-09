@@ -1,5 +1,5 @@
 // 数値は全部ここ。極は N=1（赤）、S=-1（青）、なし=0
-export const VERSION = '1.2.0';
+export const VERSION = '1.2.1';
 export const COL = { 1: '#ff3b4e', '-1': '#2f7bff', 0: '#cfd4dd' };
 export const LIGHT = { 1: '#ff9aa3', '-1': '#8fb8ff', 0: '#ffffff' };
 export const P = {
@@ -12,14 +12,14 @@ export const P = {
 export const AREAS = [
   { bg: 'factory', name: '工場', boss: 'press', bossName: 'プレス王', tip: '落ちてくる鉄の箱を引き寄せて、ぶつけろ', sky: ['#2c323f', '#6a7284'], far: '#3d4453', near: '#1d212b' },
   { bg: 'ruins', name: '廃墟', boss: 'giant', bossName: '朽木の巨人', tip: '突進は、はしの磁石の床で飛びこえろ', sky: ['#3a3d44', '#878b93'], far: '#50545d', near: '#26282e' },
-  { bg: 'mine', name: '鉱山', boss: 'golem', bossName: '鉄塊ゴーレム', tip: 'ちがう色のブロックを引きはがして、投げつけろ', sky: ['#1d1a18', '#4e4640'], far: '#332d29', near: '#171412' },
+  { bg: 'mine', name: '鉱山', boss: 'golem', bossName: '鉄塊ゴーレム', tip: 'ちがう色のブロックに近づくと引きはがせる。投げつけろ。着地のあとはスキ', sky: ['#1d1a18', '#4e4640'], far: '#332d29', near: '#171412' },
   { bg: 'port', name: '港', boss: 'crane', bossName: 'クレーン王', tip: 'ちがう色だと吸い上げられる。同じ色で逃げて、落ちた箱を投げ返せ', sky: ['#26303c', '#5f7386'], far: '#394656', near: '#1b222c' },
   { bg: 'subway', name: '地下鉄', boss: 'train', bossName: '暴走列車', tip: '天井に吸いつくか、跳んでよけろ。止まったら屋根をふめ', sky: ['#121418', '#2c3038'], far: '#22262e', near: '#0e1014' },
   { bg: 'tower', name: '電波塔', boss: 'core', bossName: '双極', tip: '弾と同じ極になれば、はね返せる', sky: ['#12151f', '#39425a'], far: '#252c3d', near: '#10131b' },
   { bg: 'power', name: '発電所', boss: 'snake', bossName: '雷蛇', tip: '同じ色の胴体は押すだけ。頭に物をぶつけろ', sky: ['#1c1a24', '#4b4458'], far: '#2e2b3a', near: '#15131b' },
   { bg: 'sky', name: '空中要塞', boss: 'ship', bossName: '磁力戦艦', tip: '落ちてくる機雷を同じ色で押し返せ。鉄球から甲板にも飛び乗れる', sky: ['#3b5a7a', '#a9c2d6'], far: '#7d93a8', near: '#4f6378' },
 ];
-export const BOSS_HP = { press: 28, giant: 24, core: 34, crane: 26, snake: 30, golem: 30, train: 24, ship: 20 };
+export const BOSS_HP = { press: 28, giant: 24, core: 34, crane: 26, snake: 30, golem: 24, train: 24, ship: 20 };
 // はじめて見たときに出す名前と倒し方
 export const TIPS = {
   iron: ['鉄兵', 'ちがう色にして引き寄せ、切り替えて吹き飛ばせ'], flip: ['気まぐれ鉄兵', '頭の時計が0になると色が変わる。つかんだらすぐ投げろ'],
