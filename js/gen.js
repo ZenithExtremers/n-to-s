@@ -1,3 +1,4 @@
+import { AREAS } from './data.js';
 // コースの自動生成。地面は y=300。どのパーツも平らな地面で始まり、平らな地面で終わる
 export const GY = 300;
 export const rng = s => () => { s |= 0; s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
@@ -6,9 +7,10 @@ function ctx(L, x0, r, lv) {
     x: x0, lv, r, rnd: (a, b) => Math.round(a + r() * (b - a)), pole: () => r() < .5 ? 1 : -1,
     solid: (x, y, w, h, pole = 0, k = '', o = {}) => { const s = { x: x0 + x, y, w, h, pole, k, ...o }; L.solids.push(s); return s; },
     ground: (x, w) => c.solid(x, GY, w, 200, 0, 'g'), plate: (x, w, pole, y = GY, o) => c.solid(x, y, w, y === GY ? 200 : 18, pole, 'p', o),
+    zone: o => { const z = { ...o, x: x0 + o.x }; L.zones.push(z); return z; },
     hook: (x, y, pole) => L.hooks.push({ x: x0 + x, y, pole }), foe: (t, x, y = GY - 20, pole = c.pole()) => L.foes.push({ t, x: x0 + x, y, pole }),
     scrap: (x, n = 3, y = GY - 16) => { for (let i = 0; i < n; i++) L.scraps.push({ x: x0 + x + i * 18, y }); }, bat: (x, y = GY - 18) => L.bats.push({ x: x0 + x, y }), deco: (x, k) => L.deco.push({ x: x0 + x, k }),
-    mob: x => { const a = ['iron', 'iron', 'wood']; if (lv > 0) a.push('drone', 'wood', 'turret'); if (lv > 1) a.push('rubber', 'mine', 'mirror'); if (lv > 2) a.push('flip', 'heavy', 'mine'); if (lv > 3) a.push('mirror', 'heavy', 'turret', 'rubber'); const t = a[Math.floor(r() * a.length)]; c.foe(t, x, t === 'drone' ? 180 : t === 'mine' ? 225 : GY - 24); },
+    mob: x => { const a = ['iron', 'iron', 'wood']; if (lv > 0) a.push('drone', 'wood', 'turret', 'swoop'); if (lv > 1) a.push('rubber', 'mine', 'mirror', 'shield', 'jelly'); if (lv > 2) a.push('flip', 'heavy', 'splitter', 'sniper'); if (lv > 3) a.push('mirror', 'heavy', 'turret', 'rubber', 'shield', 'jelly'); if (lv > 5) a.push('sniper', 'splitter', 'swoop'); const t = a[Math.floor(r() * a.length)]; c.foe(t, x, t === 'drone' || t === 'swoop' ? 180 : t === 'mine' || t === 'jelly' ? 225 : GY - 24); },
   }; return c;
 }
 export const PARTS = {
@@ -37,27 +39,42 @@ export const PARTS = {
   flipper(c) { let x = 160, n = c.rnd(2, 3); c.ground(0, x); for (let i = 0; i < n; i++) { x += i ? c.rnd(80, 110) : 70; const p = c.pole(); c.plate(x, 70, p, GY, { flip: 1.2, p0: p, off: c.rnd(0, 4) * .3 }); x += 70; } x += c.rnd(90, 120); c.ground(x, 220); c.mob(x + 150); return x + 220; },
   // 行ったり来たりする磁石の床に乗って、穴を渡る
   mover(c) { const g = c.rnd(300, 380), p = c.pole(); c.ground(0, 170); const m = c.solid(172, GY, 86, 18, p, 'p', { mv: g - 90, off: c.rnd(0, 7) * .6 }); m.x0 = m.x; c.ground(170 + g, 230); c.mob(170 + g + 160); if (c.lv > 1) c.foe('drone', 170 + g / 2, 200); return 400 + g; },
+  // 色の門。自分と同じ色のときだけ通りぬけられる
+  door(c) { const n = c.rnd(2, 3), fl = c.lv > 1 && c.r() < .6; let x = 200; c.ground(0, 200 + n * 170 + 120); for (let i = 0; i < n; i++) { const p = c.pole(); c.solid(x, -260, 20, 560, 0, 'door', { door: true, dp: p, ...(fl ? { flip: 2.4, p0: p, off: i * .8 } : {}) }); if (i) c.mob(x - 80); x += 170; } c.scrap(x - 60, 3); return x + 120; },
+  // 送風機の風に乗って、穴を渡る
+  fan(c) { const g = c.rnd(330, 420); c.ground(0, 170); c.zone({ fan: true, x: 190, y: 60, w: g - 40, h: 380, f: 1900 }); c.ground(170 + g, 220); c.mob(170 + g + 150); if (c.lv > 2) c.foe('swoop', 170 + g / 2, 150); return 390 + g; },
+  // 上から落ちてくるプレス。光ったら落ちてくる
+  crusher(c) { const n = c.rnd(2, 3), w = 170 + n * 130 + 150; c.ground(0, w); for (let i = 0; i < n; i++) c.zone({ crush: true, x: 210 + i * 130, w: 64, top: c.rnd(150, 180), off: i * .7 + c.rnd(0, 3) * .2, y: 0 }); c.scrap(w - 90, 2); return w; },
+  // 動く天井（磁石のレール）に吸いついて運ばれる
+  rail(c) { const g = c.rnd(380, 480), p = c.pole(); c.ground(0, 170); c.plate(110, g + 120, p, c.rnd(176, 186), { conv: 150 }); c.ground(170 + g, 230); c.mob(170 + g + 160); return 400 + g; },
   lift(c) { const p = c.pole(); c.ground(0, 160); c.plate(160, 70, p); const g = c.rnd(250, 290), y = c.rnd(30, 60); c.hook(230 + 95, y, c.r() < .5 ? p : -p); c.ground(230 + g, 240); c.bat(230 + g + 60); c.mob(230 + g + 170); return 470 + g; },
 };
-const SETS = [['yard', 'gaps', 'wall', 'ceiling', 'stones', 'swing', 'conveyor'], ['yard', 'gaps', 'swing', 'ceiling', 'wall', 'stones', 'ceiling2', 'lift', 'flipper'],
-  ['mover', 'swing', 'yard', 'conveyor', 'stones', 'ceiling', 'gaps', 'flipper'], ['shaft', 'swing', 'lift', 'ceiling2', 'stones', 'shaft', 'yard', 'ceiling', 'mover'], ['zap', 'flipper', 'shaft', 'conveyor', 'ceiling2', 'mover', 'swing', 'zap', 'lift']];
-const blank = () => ({ solids: [], hooks: [], foes: [], scraps: [], bats: [], deco: [], cps: [], hints: [], w: 0 });
+const SETS = {
+  factory: ['yard', 'gaps', 'wall', 'ceiling', 'stones', 'swing', 'conveyor', 'crusher'], ruins: ['yard', 'gaps', 'swing', 'ceiling', 'wall', 'stones', 'ceiling2', 'lift', 'flipper'],
+  mine: ['yard', 'crusher', 'door', 'ceiling', 'rail', 'gaps', 'stones', 'conveyor'], port: ['mover', 'swing', 'yard', 'conveyor', 'stones', 'ceiling', 'gaps', 'flipper', 'door'],
+  subway: ['rail', 'door', 'crusher', 'ceiling2', 'mover', 'yard', 'zap'], tower: ['shaft', 'swing', 'lift', 'ceiling2', 'stones', 'shaft', 'yard', 'ceiling', 'mover', 'fan'],
+  power: ['zap', 'flipper', 'shaft', 'conveyor', 'ceiling2', 'mover', 'swing', 'zap', 'lift', 'door'], sky: ['fan', 'swing', 'lift', 'fan', 'stones', 'mover', 'swing', 'rail', 'flipper'],
+};
+const blank = () => ({ zones: [], solids: [], hooks: [], foes: [], scraps: [], bats: [], deco: [], cps: [], hints: [], w: 0 });
 export function part(name, seed, lv) { const L = blank(), r = rng(seed); L.w = PARTS[name](ctx(L, 0, r, lv)); L.cps = [40]; return L; }
 function bossRoom(L, x, kind) {
   const w = 700, c = ctx(L, x, () => .5, 0); c.ground(0, w + 260); L.boss = { kind, x, w };
   if (kind === 'giant') { c.plate(100, 70, 1); c.plate(w - 170, 70, -1); }   // 両はしの磁石の床ではね飛んで、突進を飛びこえる
+  if (kind === 'train') for (let i = 0; i < 4; i++) c.plate(20 + i * 168, 160, i % 2 ? -1 : 1, 182, { flip: 3, p0: i % 2 ? -1 : 1, off: 0 });
+  if (kind === 'ship') for (let i = 0; i < 4; i++) c.hook(130 + i * 147, 186, i % 2 ? -1 : 1);
+  if (kind === 'golem') { c.solid(60, 240, 80, 14, 0, 'b'); c.solid(w - 140, 240, 80, 14, 0, 'b'); }
   if (kind === 'crane' || kind === 'snake') { c.solid(150, 240, 90, 14, 0, 'b'); c.solid(w - 240, 240, 90, 14, 0, 'b'); }
   if (kind === 'core') { c.hook(190, 120, 1); c.hook(w - 190, 120, -1); c.solid(w / 2 - 50, 225, 100, 14, 0, 'b'); }
   L.cps.push(x - 60); L.exit = x + w + 170; return w + 260;
 }
 export function area(n, seed, bosses) {
-  const L = blank(), r = rng(seed), k = n % SETS.length, set = SETS[k], cnt = 6 + Math.min(4, n); let x = 0, prev = '', bag = [];
+  const L = blank(), r = rng(seed), set = SETS[AREAS[n % AREAS.length].bg], cnt = 6 + Math.min(4, n); let x = 0, prev = '', bag = [];
   L.solids.push({ x: -60, y: -600, w: 60, h: 1100, pole: 0, k: 'b' }); ctx(L, 0, r, 0).ground(0, 200); L.cps.push(60); x = 200;
   for (let i = 0; i < cnt; i++) {
     if (!bag.length) bag = [...set].sort(() => r() - .5); let j = bag.findIndex(b => b !== prev); if (j < 0) j = 0; const name = bag.splice(j, 1)[0]; prev = name; if (i) L.cps.push(x + 40);
     const c = ctx(L, x, r, n); x += PARTS[name](c); if (i === (cnt >> 1)) L.bats.push({ x: x - 90, y: GY - 18 });
   }
-  ctx(L, x, r, 0).ground(0, 160); x += 160; x += bossRoom(L, x, bosses[k]); L.w = x; return sort(L);
+  ctx(L, x, r, 0).ground(0, 160); x += 160; x += bossRoom(L, x, AREAS[n % AREAS.length].boss); L.w = x; return sort(L);
 }
 const sort = L => { L.solids.sort((a, b) => a.x - b.x); return L; };
 // 練習コース

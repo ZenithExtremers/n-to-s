@@ -1,15 +1,15 @@
 import { P, AREAS, BOSS_HP, DMG, TIPS, loopHp, loopSpd } from './data.js';
-import { step, newPlayer, tick } from './phys.js';
+import { step, newPlayer, tick, crushed } from './phys.js';
 import { area, practice, GY } from './gen.js';
 import { sfx, music, setPole } from './audio.js';
 export const G = { seen: {}, phase: 'title', W: 680, t: 0, p: newPlayer(0, 0), n: 0, score: 0, kills: 0, hp: P.hp, scrap: 0, es: [], bl: [], sh: [], items: [], fx: [], L: null, cam: { x: 0, y: 0 }, shake: 0, flash: 0, stop: 0, msg: null, on: () => { } };
 export const inp = { l: 0, r: 0, j: 0, jp: 0, sw: 0 };
-const SIZE = { iron: [24, 34, 1], flip: [24, 34, 1], mirror: [24, 34, 1], drone: [30, 20, 1], wood: [24, 36, 2], rubber: [30, 30, 3], crate: [28, 28, 1], turret: [30, 26, 3], heavy: [34, 46, 4], mine: [24, 24, 1], press: [120, 86], giant: [86, 130], core: [74, 74], crane: [96, 44], snake: [36, 36] };
-const HEAVY = { turret: 1, heavy: 1, mine: 1 };   // 極はあるが、重くて引き寄せられない
+const SIZE = { iron: [24, 34, 1], flip: [24, 34, 1], mirror: [24, 34, 1], drone: [30, 20, 1], wood: [24, 36, 2], rubber: [30, 30, 3], crate: [28, 28, 1], turret: [30, 26, 3], heavy: [34, 46, 4], mine: [24, 24, 1], swoop: [30, 20, 1], shield: [24, 36, 2], jelly: [26, 26, 2], splitter: [30, 40, 1], sniper: [24, 34, 2], golem: [100, 110], train: [210, 64], ship: [190, 56], press: [120, 86], giant: [86, 130], core: [74, 74], crane: [96, 44], snake: [36, 36] };
+const HEAVY = { turret: 1, heavy: 1, mine: 1, sniper: 1 };   // 極はあるが、重くて引き寄せられない
 const BASE = 46;   // 地面を画面の上めに置いて、操作ボタンと重ならないようにする
 const R = (a, b) => a + Math.random() * (b - a), dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y), iron = e => e.pole && !e.boss && !HEAVY[e.t], live = e => e.hp > 0;
 export const loop = () => Math.floor(Math.max(0, G.n) / AREAS.length), info = () => AREAS[Math.max(0, G.n) % AREAS.length];
-export function foe(t, x, y, pole = 1) { const [w, h, hp] = SIZE[t], e = { t, x, y, w, h, pole: ['wood', 'rubber', 'giant'].includes(t) ? 0 : pole, hp, max: hp, vx: 0, vy: 0, face: -1, st: '', tm: R(1, 2.4), stun: 0, ground: false, ph: R(0, 6), y0: y, hit: 0 }; G.es.push(e); return e; }
+export function foe(t, x, y, pole = 1) { const [w, h, hp] = SIZE[t], e = { t, x, y, w, h, pole: ['wood', 'rubber', 'giant', 'shield', 'jelly', 'golem', 'train', 'ship'].includes(t) ? 0 : pole, sp: pole, hp, max: hp, vx: 0, vy: 0, face: -1, st: '', tm: R(1, 2.4), stun: 0, ground: false, ph: R(0, 6), y0: y, hit: 0 }; G.es.push(e); return e; }
 export function part(x, y, o = {}) { if (G.fx.length < 260) G.fx.push({ k: 'dot', x, y, vx: 0, vy: 0, t: 0, d: .4, r: 3, c: 0, g: 0, ...o }); }
 const burst = (x, y, n, c, v = 220, o = {}) => { for (let i = 0; i < n; i++) { const a = R(0, 6.28), s = R(.3, 1) * v; part(x, y, { vx: Math.cos(a) * s, vy: Math.sin(a) * s, c, d: R(.25, .6), r: R(1.5, 4), g: 500, ...o }); } };
 const ring = (x, y, c, r = 60, d = .35) => part(x, y, { k: 'ring', c, r, d }), word = (x, y, t, c = 0) => part(x, y, { k: 'word', t0: t, c, d: .8, vy: -50 });
@@ -32,20 +32,24 @@ export function hurt(dx = -G.p.face, pit = false) {
 }
 
 // ---------- 敵へのダメージ ----------
-const PT = { iron: 100, flip: 200, mirror: 200, drone: 150, wood: 120, rubber: 200, crate: 0, turret: 180, heavy: 300, mine: 80 };
+const PT = { iron: 100, flip: 200, mirror: 200, drone: 150, wood: 120, rubber: 200, crate: 0, turret: 180, heavy: 300, mine: 80, swoop: 150, shield: 180, jelly: 160, splitter: 150, sniper: 220 };
 // 機雷の爆発。まわりの敵と、近ければ自分にも当たる
 function explode(x, y) { burst(x, y, 26, 0, 340); ring(x, y, 0, 90, .45); ring(x, y, 1, 60); sfx('boom'); shake(9); for (const o of G.es) if (live(o) && !o.held && Math.hypot(o.x - x, o.y - y) < 70 + o.w / 2) damage(o, 3); if (Math.hypot(G.p.x - x, G.p.y - y) < 46) hurt(Math.sign(G.p.x - x) || 1); }
 function damage(e, d) {
-  if (!live(e) || e.st === 'in' || e.st === 'die') return; if (e.st === 'dizzy') { d *= 2; word(e.x, e.y - 80, 'ふらつき中！'); } e.hp -= d; e.hit = .12; shake(e.boss ? 5 : 3);
+  if (!live(e) || e.st === 'in' || e.st === 'die') return;
+  if (e.t === 'shield' && Math.sign(G.p.x - e.x) === e.face && G.p.y > e.y - 24) { sfx('metal'); ring(e.x + e.face * 14, e.y, e.sp, 30); return; }   // 盾で防ぐ
+  if (e.t === 'golem' && e.blocks) { const on = e.blocks.filter(q => q.on); if (on.length >= 4) { const q = on[Math.random() * on.length | 0]; q.on = false; burst(q.x, q.y, 12, q.pole, 240); sfx('metal'); word(e.x, e.y - 70, 'はがれた'); shake(4); return; } }   // ブロックが多いうちは、はがれるだけ
+  if (e.st === 'dizzy') { d *= 2; word(e.x, e.y - 80, 'ふらつき中！'); } e.hp -= d; e.hit = .12; shake(e.boss ? 5 : 3);
   if (e.hp > 0) { sfx(e.pole ? 'metal' : 'wood'); return; }
   if (e.boss) { e.hp = .001; e.st = 'die'; e.tm = 1.6; e.ph = 0; G.bl = []; for (const o of G.es) if (!o.boss) kill(o); music(null); sfx('bossdown'); G.stop = .25; return; } kill(e);
 }
 function kill(e) {
-  e.hp = 0; e.held = false; const c = e.pole; if (e.t === 'mine') { explode(e.x, e.y); G.score += 80; return; } burst(e.x, e.y, e.t === 'crate' ? 10 : 18, c, 280); burst(e.x, e.y, 6, 0, 200, { r: 5 }); ring(e.x, e.y, c, 46); sfx(e.t === 'wood' ? 'wood' : e.t === 'rubber' ? 'boing' : 'boom'); shake(5);
+  e.hp = 0; e.held = false; const c = e.pole; if (e.t === 'mine') { explode(e.x, e.y); G.score += 80; return; }
+  if (e.t === 'splitter' && G.boss?.st !== 'die') for (const s of [-1, 1]) { const o = foe('iron', e.x + s * 10, e.y, Math.random() < .5 ? 1 : -1); o.vx = s * 220; o.vy = -280; o.stun = .9; o.face = s; } burst(e.x, e.y, e.t === 'crate' ? 10 : 18, c, 280); burst(e.x, e.y, 6, 0, 200, { r: 5 }); ring(e.x, e.y, c, 46); sfx(e.t === 'wood' ? 'wood' : e.t === 'rubber' ? 'boing' : 'boom'); shake(5);
   if (PT[e.t]) { G.kills++; G.combo = G.comboT > 0 ? G.combo + 1 : 1; G.comboT = 1.2; const s = PT[e.t] * G.combo; G.score += s; word(e.x, e.y - 20, (G.combo > 1 ? G.combo + '連 ' : '') + '+' + s, c); }
   if (e.pole) for (let i = 0; i < 2; i++) G.items.push({ k: 'scrap', x: e.x, y: e.y, vx: R(-90, 90), vy: R(-220, -80), fall: true, ph: R(0, 6) }); else if (Math.random() < .14) G.items.push({ k: 'bat', x: e.x, y: e.y, vx: 0, vy: -150, fall: true, ph: 0 });
 }
-const aim = (from, max, ok) => { let b = null, bd = max; for (const e of G.es) { if (!live(e) || e.held || e.flung > 0 || e.st === 'die' || e.st === 'in' || !ok(e)) continue; const dx = e.x - from.x; if (dx * G.p.face < -10 && !e.boss) continue; const d = dist(e, from); if (d < bd) { bd = d; b = e; } } return b; };
+const aim = (from, max, ok) => { let b = null, bd = max; for (const e of G.es) { if (!live(e) || e.held || e.flung > 0 || e.st === 'die' || e.st === 'in' || e.st === 'wait' || e.st === 'warn' || !ok(e)) continue; const dx = e.x - from.x; if (dx * G.p.face < -10 && !e.boss) continue; const d = dist(e, from); if (d < bd) { bd = d; b = e; } } return b; };
 function onSwitch() {
   const p = G.p; setPole(p.pole); sfx(p.pole > 0 ? 'n' : 's'); ring(p.x, p.y, p.pole, 44, .3); const held = G.es.filter(e => e.held);
   for (const e of held) {
@@ -82,18 +86,29 @@ function foes(dt) {
       if (e.t !== 'crate' && e.heldT > P.holdMax) { e.held = false; e.stun = .9; e.vx = p.face * 260; e.vy = -200; e.pole *= -1; hurt(-p.face); } continue;
     }
     if (e.t === 'mirror') { if (e.mt === undefined) { e.mt = 0; e.pole = p.pole; } if (e.mt > 0) { e.mt -= dt; if (e.mt <= 0) { e.pole = p.pole; ring(e.x, e.y, e.pole, 36); } } }
-    e.tug = 0; if (e.t === 'heavy' && G.phase === 'play' && G.inv < P.inv - .3) { if (e.pole === -p.pole && d < 170) { p.vx += (e.x - p.x) / d * 620 * dt; e.tug = 1; } else if (e.pole === p.pole && d < 80) p.vx += (p.x - e.x) / d * 1500 * dt; }
+    if (e.t === 'shield') { if (d < 200 && e.stun <= 0) e.face = Math.sign(p.x - e.x) || 1; if (Math.sign(p.x - e.x) === e.face && d < 140 && p.pole === -e.sp && G.phase === 'play' && G.es.filter(o => o.held).length < 3) { e.rip = (e.rip || 0) + dt; if (e.rip > .45) { e.t = 'wood'; e.hp = 2; e.stun = .8; const c = foe('crate', e.x + e.face * 16, e.y, e.sp); c.held = true; c.heldT = 0; sfx('stick'); ring(e.x, e.y, e.sp, 50); continue; } } else e.rip = 0; }
+    e.tug = 0; if (e.t === 'shield' && e.rip > 0) e.tug = 1; if (e.t === 'heavy' && G.phase === 'play' && G.inv < P.inv - .3) { if (e.pole === -p.pole && d < 170) { p.vx += (e.x - p.x) / d * 620 * dt; e.tug = 1; } else if (e.pole === p.pole && d < 80) p.vx += (p.x - e.x) / d * 1500 * dt; }
     if (iron(e) && e.pole === -p.pole && d < 150 && G.phase === 'play' && G.inv < P.inv - .3) { const a = 2300; e.vx += (p.x - e.x) / d * a * dt; e.vy += ((p.y - e.y) / d * a - 900) * dt; e.vx *= 1 - dt * 3; e.pull = .1; if (d < 32 && G.es.filter(o => o.held).length < 3) { e.held = true; e.heldT = 0; e.vx = e.vy = 0; sfx('stick'); continue; } } else e.pull = 0;
     if (iron(e) && e.pole === p.pole && d < 56) { e.vx += Math.sign(e.x - p.x || 1) * 1500 * dt; e.stun = Math.max(e.stun, .15); }
     e.stun -= dt; e.tm -= dt; const calm = e.stun <= 0 && !e.pull;
-    if (e.t === 'mine') {
+    if (e.t === 'swoop') {
+      if (e.st === 'dive') { e.x += e.vx * dt; e.y += e.vy * dt; part(e.x, e.y, { c: e.pole, d: .2, r: 4 }); if (G.phase === 'play' && BOX(p, P.w, P.h, e) && !(p.vy > 40 && p.y + 8 < e.y)) hurt(Math.sign(p.x - e.x) || 1); if (e.tm < 0 || e.y > GY - 14 || near.some(s => over(e, s))) { e.st = 'up'; e.tm = 1.4; } }
+      else { if (e.st === 'aim') { e.x += Math.sin(G.t * 60) * .8; if (e.tm < 0 && calm) { const q = Math.hypot(p.x - e.x, p.y - e.y) || 1; e.vx = (p.x - e.x) / q * 330 * sp; e.vy = (p.y - e.y) / q * 330 * sp; e.st = 'dive'; e.tm = 1; sfx('swish'); } } else if (calm) { e.vx += (Math.cos(e.ph) * 30 - e.vx) * dt * 3; e.vy += ((e.y0 + Math.sin(e.ph * 2) * 10 - e.y) * 2 - e.vy) * dt * 4; e.face = Math.sign(p.x - e.x) || 1; if (e.tm < 0 && d < 260 && p.y > e.y + 20) { e.st = 'aim'; e.tm = .5; } else if (e.st === 'up' && e.tm < 0) e.st = ''; } e.x += e.vx * dt; e.y += e.vy * dt; if (near.some(s => over(e, s))) { e.x -= e.vx * dt; e.y -= e.vy * dt; e.vx *= -.4; e.vy *= -.4; } }
+      if (iron(e) && BOX(p, P.w, P.h, e) && p.vy > 40 && p.y + 8 < e.y && G.phase === 'play') { p.vy = -520; damage(e, 1); } continue;
+    }
+    if (e.t === 'jelly') {
+      e.zt = (e.zt ?? R(1, 2.6)) - dt; if (e.zt < 0) { e.zap = .5; e.zt = 2.6 / sp; if (d < 400) sfx('zap'); } e.zap = Math.max(0, (e.zap || 0) - dt); e.warn = e.zt < .6;
+      e.vx += ((d < 300 ? Math.sign(p.x - e.x) * 45 : 0) - e.vx) * dt; e.vy = (e.y0 + Math.sin(e.ph * 1.6) * 14 - e.y) * 2; e.x += e.vx * dt; e.y += e.vy * dt; if (e.zap > 0 && d < 72 && G.phase === 'play') hurt(Math.sign(p.x - e.x) || 1);
+    }
+    else if (e.t === 'sniper') { e.face = Math.sign(p.x - e.x) || 1; e.vx = 0; walk(e, dt); if (e.st === 'aim') { if (e.tm > .28) e.ang = Math.atan2(p.y - 4 - (e.y - 8), p.x - e.x); if (e.tm < 0) { G.bl.push({ x: e.x + Math.cos(e.ang) * 16, y: e.y - 8 + Math.sin(e.ang) * 16, vx: Math.cos(e.ang) * 520 * sp, vy: Math.sin(e.ang) * 520 * sp, pole: e.pole, own: e, life: 2, fast: true }); e.st = ''; e.tm = R(2.4, 3.2) / sp; sfx('shot'); } } else if (e.tm < 0 && d < 430 && e.stun <= 0) { e.st = 'aim'; e.tm = .95; sfx('warn'); } }
+    else if (e.t === 'mine') {
       if (d < 150 && G.phase === 'play' && G.inv < P.inv - .3) { const k = e.pole === -p.pole ? 520 : -1500 * (1 - d / 150); e.vx += (p.x - e.x) / d * k * dt; e.vy += (p.y - e.y) / d * k * dt; e.tug = e.pole === -p.pole ? 1 : 0; }
       e.vy += ((e.y0 + Math.sin(e.ph * 2) * 8 - e.y) * 3 - e.vy) * dt * (d < 150 ? .4 : 2); e.vx -= e.vx * dt * 1.2; const v = Math.hypot(e.vx, e.vy); if (v > 430) { e.vx *= 430 / v; e.vy *= 430 / v; } if (v > 240) e.armed = .35; e.armed = (e.armed || 0) - dt;
       e.x += e.vx * dt; e.y += e.vy * dt; if (near.some(s => over(e, s))) { if (e.armed > 0) { kill(e); continue; } e.x -= e.vx * dt; e.y -= e.vy * dt; e.vx *= -.5; e.vy *= -.5; }
       if (e.armed > 0 && G.es.some(o => o !== e && live(o) && !o.held && o.t !== 'mine' && BOX(e, e.w, e.h, o))) { kill(e); continue; }
       if (G.phase === 'play' && BOX(p, P.w, P.h, e)) kill(e); continue;
     }
-    if (e.t === 'turret') { e.face = Math.sign(p.x - e.x) || 1; e.aim = Math.atan2(p.y - 6 - e.y, p.x - e.x); e.rec = Math.max(0, (e.rec || 0) - dt); if (e.tm < 0 && d < 380 && e.stun <= 0) { e.tm = 2.5 / sp; bolt(e, e.aim, e.pole, 175 * sp); e.rec = .2; sfx('bolt'); } e.vx = 0; walk(e, dt); }
+    else if (e.t === 'turret') { e.face = Math.sign(p.x - e.x) || 1; e.aim = Math.atan2(p.y - 6 - e.y, p.x - e.x); e.rec = Math.max(0, (e.rec || 0) - dt); if (e.tm < 0 && d < 380 && e.stun <= 0) { e.tm = 2.5 / sp; bolt(e, e.aim, e.pole, 175 * sp); e.rec = .2; sfx('bolt'); } e.vx = 0; walk(e, dt); }
     else if (e.t === 'drone') {
       if (calm) { e.vx += (Math.cos(e.ph) * 30 - e.vx) * dt * 3; e.vy += ((e.y0 + Math.sin(e.ph * 2) * 14 - e.y) * 2 - e.vy) * dt * 4; e.face = Math.sign(p.x - e.x) || 1; if (e.tm < 0 && d < 400) { e.tm = 2.6 / sp; bolt(e, Math.atan2(p.y - e.y, p.x - e.x), e.pole, 185 * sp); sfx('bolt'); } }
       e.x += e.vx * dt; e.y += e.vy * dt; if (near.some(s => over(e, s))) { e.x -= e.vx * dt; e.y -= e.vy * dt; e.vx *= -.4; e.vy *= -.4; }
@@ -167,6 +182,34 @@ function bosses(e, dt) {
       const q = e.tr[Math.min(e.tr.length - 1, i * 9)], pole = e.surge && e.surge < 2.3 ? e.sp0 : i % 2 ? 1 : -1, sg = { x: q[0], y: q[1], pole, r: 15 - i * .6 }; e.segs.push(sg);
       if (G.phase === 'play' && Math.hypot(p.x - sg.x, p.y - sg.y) < sg.r + 11) { if (pole === -p.pole) hurt(Math.sign(p.x - sg.x) || 1); else if (G.inv <= 0) { p.vx = (Math.sign(p.x - sg.x) || 1) * 260; p.vy = Math.min(p.vy, -200); } }
     }
+  } else if (e.t === 'golem') {
+    // 鉄塊ゴーレム：まわりのブロックは、ちがう色なら引きはがして持てる。ブロックが3つ以下になると本体に効く
+    if (!e.blocks) e.blocks = Array.from({ length: 8 }, (_, i) => ({ a: i / 8 * 6.283, pole: i % 2 ? 1 : -1, on: true, rip: 0 }));
+    if (e.drop < 0 && e.st !== 'in') { e.drop = 5; drop(['scrap', 'iron']); }
+    if (e.st !== 'in') { e.rg = (e.rg ?? 4) - dt; if (e.rg < 0) { e.rg = 2.6 / sp; const q = e.blocks.find(q => !q.on); if (q) { q.on = true; q.pole = Math.random() < .5 ? 1 : -1; ring(q.x || e.x, q.y || e.y, q.pole, 30); } } }
+    const nh = G.es.filter(o => o.held).length;
+    for (const q of e.blocks) { q.x = e.x + Math.cos(q.a + e.ph * .5) * 52; q.y = e.y + Math.sin(q.a + e.ph * .5) * 52; q.tug = 0; if (!q.on) continue; if (e.st !== 'in' && q.pole === -p.pole && Math.hypot(p.x - q.x, p.y - q.y) < 150 && nh < 3 && G.phase === 'play' && G.inv < P.inv - .3) { q.rip += dt; q.tug = 1; if (q.rip > .8) { q.on = false; q.rip = 0; const c = foe('crate', q.x, q.y, q.pole); c.held = true; c.heldT = 0; sfx('stick'); ring(q.x, q.y, q.pole, 40); break; } } else q.rip = Math.max(0, q.rip - dt); }
+    const fy = GY - e.h / 2;
+    if (e.st === 'in') { e.vy += 1800 * dt; e.y += e.vy * dt; if (e.y > fy) { e.y = fy; e.vy = 0; shake(14); sfx('slam'); e.st = 'walk'; e.tm = 1.6; } }
+    else if (e.st === 'walk') { e.face = Math.sign(p.x - e.x) || 1; e.x += e.face * 46 * sp * dt; e.x = Math.max(l, Math.min(r, e.x)); touch(.7); if (e.tm < 0) { e.st = 'crouch'; e.tm = .55 / sp; sfx('warn'); } }
+    else if (e.st === 'crouch') { touch(.7); if (e.tm < 0) { e.st = 'hop'; e.vy = -640; e.vx = Math.max(-260, Math.min(260, (p.x - e.x) * 1.1)); } }
+    else if (e.st === 'hop') { e.vy += 1800 * dt; e.x += e.vx * dt; e.y += e.vy * dt; e.x = Math.max(l, Math.min(r, e.x)); touch(.75); if (e.y > fy) { e.y = fy; shake(14); sfx('slam'); burst(e.x, GY, 20, 0, 300); for (const s of [-1, 1]) G.bl.push({ wave: true, x: e.x + s * e.w / 2, y: GY - 12, vx: s * 230 * sp, vy: 0, pole: 0, own: e, life: 3 }); e.st = 'walk'; e.tm = R(1.6, 2.6) / sp; } }
+  } else if (e.t === 'train') {
+    // 暴走列車：右から走ってきて部屋を走りぬける。3回に1回、まん中で止まる（そのあいだはダメージ2倍）
+    const lx = b.x - 280, rx = b.x + b.w + 280, cm = b.x + b.w / 2, fy = GY - e.h / 2;
+    if (e.drop < 0 && e.st !== 'in') { e.drop = 4; drop(['scrap', 'iron', 'scrap']); }
+    if (e.st === 'in') { e.x = rx; e.y = fy; e.st = 'wait'; e.tm = 1.4; e.runs = 0; }
+    else if (e.st === 'wait') { e.x = rx; if (e.tm < 0) { e.st = 'warn'; e.tm = 1.3 / sp; sfx('horn'); } }
+    else if (e.st === 'warn') { if (e.tm < 0) { e.st = 'run'; e.v = 560 * sp; e.runs++; e.brake = e.runs % 3 === 0; } }
+    else if (e.st === 'run' || e.st === 'go') { if (e.st === 'go') e.v = Math.min(560 * sp, e.v + 700 * dt); if (e.brake && e.st === 'run' && e.x < cm + 140) { e.v -= 1500 * dt; if (e.v <= 0) { e.v = 0; e.st = 'dizzy'; e.tm = 2.8; shake(10); sfx('slam'); } } e.x -= e.v * dt; if (e.v > 300 && Math.random() < dt * 30) part(e.x + e.w / 2, GY - 6, { c: 0, vx: R(40, 160), vy: R(-80, -20), d: .4, r: 3 }); if (e.x < lx) { e.st = 'wait'; e.tm = R(.6, 1.4) / sp; } }
+    else if (e.st === 'dizzy') { if (e.tm < 0) { e.st = 'go'; e.v = 0; sfx('horn'); } }
+    if (e.st === 'run' || e.st === 'go' || e.st === 'dizzy') { const on = BOX(p, P.w, P.h, e); if (on && p.vy > 40 && p.y < e.y - e.h / 2 + 4) { p.vy = -540; damage(e, 1); ring(p.x, p.y + 14, 0, 50); } else if (on && e.st !== 'dizzy' && e.v > 80) hurt(-1); else if (on) p.x = e.x + (Math.sign(p.x - e.x) || 1) * (e.w / 2 + 9); }
+  } else if (e.t === 'ship') {
+    // 磁力戦艦：空を行き来して機雷と弾を落とす。機雷を押し返してぶつけるか、甲板にふみつける
+    if (e.st === 'in') { e.y += (124 - e.y) * dt * 2; if (e.tm < 0) { e.st = 'fly'; e.tm = 1.6; } }
+    else { e.f2 = (e.f2 || 0) + dt * sp; const tx = b.x + b.w / 2 + Math.sin(e.f2 * .45) * (b.w / 2 - 130); e.x += (tx - e.x) * Math.min(1, dt * 1.5); e.y = 124 + Math.sin(e.f2 * 1.3) * 10;
+      if (e.tm < 0) { e.tm = 2.6 / sp; const ms = G.es.filter(o => o.t === 'mine'); if (Math.random() < .6 && ms.length < 2) { e.mp = ms.length ? ms[0].pole : -(e.mp || 1); const m = foe('mine', e.x + R(-50, 50), e.y + 34, e.mp); m.y0 = R(200, 250); m.vy = 140; sfx('swish'); } else { const a = Math.atan2(p.y - e.y, p.x - e.x); e.sp = -(e.sp || 1); for (const d of [-.25, 0, .25]) bolt(e, a + d, e.sp, 180 * sp); sfx('bolt'); } }
+      const on = BOX(p, P.w, P.h, { ...e, h: e.h * .8 }); if (on && p.vy > 40 && p.y < e.y - 14) { p.vy = -560; damage(e, 3); ring(p.x, p.y + 14, 0, 50); } else if (on) hurt(Math.sign(p.x - e.x) || 1); }
   } else if (e.t === 'core') {
     if (e.drop < 0 && e.st !== 'in') { e.drop = 5; drop(['crate', 'scrap']); }
     if (e.st === 'in') { e.y += (110 - e.y) * dt * 3; if (e.tm < 0) { e.st = 'move'; e.tm = 1; e.tx = b.x + 350; e.ty = 110; } }
@@ -183,10 +226,12 @@ export function update(dt) {
   G.t += dt; G.shake = Math.max(0, G.shake - dt * 34); G.flash -= dt; if (G.msg) { G.msg.t += dt; if (G.msg.t > G.msg.d) G.msg = null; } for (const f of G.fx) { f.t += dt; f.x += f.vx * dt; f.y += f.vy * dt; f.vy += (f.g || 0) * dt; } G.fx = G.fx.filter(f => f.t < f.d);
   if (G.phase === 'over') { G.over += dt; if (G.over > 1.3 && !G.done) { G.done = true; G.on('over'); } return; } if (G.phase !== 'play') return;
   if (G.stop > 0) { G.stop -= dt; return; } const p = G.p, L = G.L; G.inv -= dt; G.comboT = (G.comboT || 0) - dt;
-  tick(L.solids, G.t); for (const s of L.solids) { const g = s.k === 'conv' ? 'g-conv' : s.zap ? 'g-zap' : s.flip ? 'g-flip' : s.mv ? 'g-mv' : ''; if (g && !G.seen[g] && !G.msg && G.n >= 0 && s.x < G.cam.x + G.W - 60 && s.x + s.w > G.cam.x + 60) { G.seen[g] = 1; say(...TIPS[g], 3); G.on('seen', g); } }
-  p.ev.length = 0; const ss = L.solids.filter(s => s.mv || s.x < p.x + 260 && s.x + s.w > p.x - 260), hs = L.hooks.filter(h => Math.abs(h.x - p.x) < 260); for (let i = 0; i < 2; i++) { step(p, ss, hs, i ? { ...inp, jp: 0, sw: 0 } : inp, dt / 2); } inp.jp = inp.sw = 0;
+  tick(L.solids, G.t, L.zones); for (const z of L.zones) { const g = z.fan ? 'g-fan' : 'g-crush'; if (!G.seen[g] && !G.msg && G.n >= 0 && z.x < G.cam.x + G.W - 60 && z.x + (z.w || 0) > G.cam.x + 60) { G.seen[g] = 1; say(...TIPS[g], 3); G.on('seen', g); } }
+  for (const s of L.solids) { const g = s.door ? 'g-door' : s.k === 'p' && s.conv ? 'g-rail' : s.k === 'conv' ? 'g-conv' : s.zap ? 'g-zap' : s.flip ? 'g-flip' : s.mv ? 'g-mv' : ''; if (g && !G.seen[g] && !G.msg && G.n >= 0 && s.x < G.cam.x + G.W - 60 && s.x + s.w > G.cam.x + 60) { G.seen[g] = 1; say(...TIPS[g], 3); G.on('seen', g); } }
+  p.ev.length = 0; const ss = L.solids.filter(s => s.mv || s.x < p.x + 260 && s.x + s.w > p.x - 260), hs = L.hooks.filter(h => Math.abs(h.x - p.x) < 260); for (let i = 0; i < 2; i++) { step(p, ss, hs, i ? { ...inp, jp: 0, sw: 0 } : inp, dt / 2, L.zones); } inp.jp = inp.sw = 0;
   for (const e of p.ev) { if (e === 'sw') onSwitch(); else if (e === 'launch') { sfx('launch'); const n = p.ln; ring(p.x - n.nx * 10, p.y - n.ny * 15, p.pole, 60); for (let i = 0; i < 10; i++) part(p.x - n.nx * 8, p.y - n.ny * 15, { c: p.pole, vx: n.nx * R(50, 200) + R(-120, 120), vy: n.ny * R(50, 200) + R(-60, 60), d: .35 }); shake(3); } else if (e === 'land') { sfx('land'); for (const d of [-1, 1]) part(p.x, p.y + 14, { c: 0, vx: d * 70, vy: -20, d: .3 }); } else if (e === 'release') { ring(p.x, p.y, p.pole, 50); sfx('throw'); } else if (e === 'hook' || e === 'stick') sfx('stick'); else if (e === 'jump') sfx('jump'); }
   if (Math.hypot(p.vx, p.vy) > 330 && (G.dust += dt) > .02) { G.dust = 0; part(p.x, p.y, { c: p.pole, d: .28, r: 6 }); }
+  if (crushed(p, L.zones)) { const z = L.zones.find(z => z.crush && Math.abs(p.x - z.x) < z.w / 2 + 10); hurt(Math.sign(p.x - z.x) || 1); p.x = z.x + (Math.sign(p.x - z.x) || 1) * (z.w / 2 + 12); }
   if (p.ground && p.gs?.zap && p.gs.on) { hurt(-p.face); for (let i = 0; i < 8; i++) part(p.x + R(-10, 10), p.y + 14, { c: 0, vy: R(-260, -80), vx: R(-80, 80), d: .3 }); sfx('zap'); }
   foes(dt);
   // 弾・鉄くずの弾
