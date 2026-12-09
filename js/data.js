@@ -1,5 +1,5 @@
 // 数値は全部ここ。極は N=1（赤）、S=-1（青）、なし=0
-export const VERSION = '1.0.1';
+export const VERSION = '1.1.0';
 export const COL = { 1: '#ff3b4e', '-1': '#2f7bff', 0: '#cfd4dd' };
 export const LIGHT = { 1: '#ff9aa3', '-1': '#8fb8ff', 0: '#ffffff' };
 export const P = {
@@ -12,8 +12,20 @@ export const P = {
 export const AREAS = [
   { name: '工場', boss: 'press', bossName: 'プレス王', tip: '落ちてくる鉄の箱を引き寄せて、ぶつけろ', sky: ['#2c323f', '#6a7284'], far: '#3d4453', near: '#1d212b' },
   { name: '廃墟', boss: 'giant', bossName: '朽木の巨人', tip: '突進は、はしの磁石の床で飛びこえろ', sky: ['#3a3d44', '#878b93'], far: '#50545d', near: '#26282e' },
+  { name: '港', boss: 'crane', bossName: 'クレーン王', tip: 'ちがう色だと吸い上げられる。同じ色で逃げて、落ちた箱を投げ返せ', sky: ['#26303c', '#5f7386'], far: '#394656', near: '#1b222c' },
   { name: '電波塔', boss: 'core', bossName: '双極', tip: '弾と同じ極になれば、はね返せる', sky: ['#12151f', '#39425a'], far: '#252c3d', near: '#10131b' },
+  { name: '発電所', boss: 'snake', bossName: '雷蛇', tip: '同じ色の胴体は押すだけ。頭に物をぶつけろ', sky: ['#1c1a24', '#4b4458'], far: '#2e2b3a', near: '#15131b' },
 ];
-export const BOSS_HP = { press: 28, giant: 24, core: 34 };
+export const BOSS_HP = { press: 28, giant: 24, core: 34, crane: 26, snake: 30 };
+// はじめて見たときに出す名前と倒し方
+export const TIPS = {
+  iron: ['鉄兵', 'ちがう色にして引き寄せ、切り替えて吹き飛ばせ'], flip: ['気まぐれ鉄兵', '頭の時計が0になると色が変わる。つかんだらすぐ投げろ'],
+  drone: ['ドローン', '同じ色になれば弾をはね返せる。上からふんでもいい'], wood: ['木の人形', '磁力は効かない。ふむか、鉄くずを当てろ'],
+  rubber: ['ゴム玉', '3回ふむか、高い所から落ちてふめ。物や鉄くずを当ててもいい'], turret: ['砲台', '重くて動かない。同じ色になって弾をはね返せ'],
+  mine: ['機雷', 'ちがう色だと寄ってきて爆発する。同じ色で押し出して、敵にぶつけろ'], mirror: ['ものまね兵', 'いつも同じ色になる。切り替えた直後だけ引き寄せられる'],
+  heavy: ['重装兵', '重すぎて引き寄せられない。逆に引っぱられる。物をぶつけるか、何度もふめ'],
+  'g-conv': ['ベルトコンベア', '乗っていると流される'], 'g-zap': ['電気の床', '光っている間に乗るとしびれる。消えた時に渡れ'],
+  'g-flip': ['入れ替わる床', '光ったら、もうすぐ色が入れ替わる'], 'g-mv': ['動く床', 'ちがう色なら乗って運ばれる'],
+};
 export const DMG = { throw: 3, scrap: 1, bolt: 1.5, stomp: 1 };
 export const loopHp = l => 1 + l * .3, loopSpd = l => Math.min(1.6, 1 + l * .12);   // 周回ごとの強さ

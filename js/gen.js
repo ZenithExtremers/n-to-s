@@ -4,11 +4,11 @@ export const rng = s => () => { s |= 0; s = s + 0x6D2B79F5 | 0; let t = Math.imu
 function ctx(L, x0, r, lv) {
   const c = {
     x: x0, lv, r, rnd: (a, b) => Math.round(a + r() * (b - a)), pole: () => r() < .5 ? 1 : -1,
-    solid: (x, y, w, h, pole = 0, k = '') => L.solids.push({ x: x0 + x, y, w, h, pole, k }),
-    ground: (x, w) => c.solid(x, GY, w, 200, 0, 'g'), plate: (x, w, pole, y = GY) => c.solid(x, y, w, y === GY ? 200 : 18, pole, 'p'),
+    solid: (x, y, w, h, pole = 0, k = '', o = {}) => { const s = { x: x0 + x, y, w, h, pole, k, ...o }; L.solids.push(s); return s; },
+    ground: (x, w) => c.solid(x, GY, w, 200, 0, 'g'), plate: (x, w, pole, y = GY, o) => c.solid(x, y, w, y === GY ? 200 : 18, pole, 'p', o),
     hook: (x, y, pole) => L.hooks.push({ x: x0 + x, y, pole }), foe: (t, x, y = GY - 20, pole = c.pole()) => L.foes.push({ t, x: x0 + x, y, pole }),
     scrap: (x, n = 3, y = GY - 16) => { for (let i = 0; i < n; i++) L.scraps.push({ x: x0 + x + i * 18, y }); }, bat: (x, y = GY - 18) => L.bats.push({ x: x0 + x, y }), deco: (x, k) => L.deco.push({ x: x0 + x, k }),
-    mob: x => { const a = ['iron', 'iron', 'wood']; if (lv > 0) a.push('drone', 'wood'); if (lv > 1) a.push('rubber', 'drone'); if (lv > 2) a.push('flip', 'rubber', 'flip'); const t = a[Math.floor(r() * a.length)]; c.foe(t, x, t === 'drone' ? 180 : GY - 20); },
+    mob: x => { const a = ['iron', 'iron', 'wood']; if (lv > 0) a.push('drone', 'wood', 'turret'); if (lv > 1) a.push('rubber', 'mine', 'mirror'); if (lv > 2) a.push('flip', 'heavy', 'mine'); if (lv > 3) a.push('mirror', 'heavy', 'turret', 'rubber'); const t = a[Math.floor(r() * a.length)]; c.foe(t, x, t === 'drone' ? 180 : t === 'mine' ? 225 : GY - 24); },
   }; return c;
 }
 export const PARTS = {
@@ -29,19 +29,29 @@ export const PARTS = {
   // 穴の上の小さな床を、はね飛びながら渡る
   stones(c) { let x = 160, p = c.pole(); c.ground(0, x); const n = c.rnd(2, 3); for (let i = 0; i < n; i++) { x += i ? c.rnd(115, 165) : 70; c.plate(x, 66, p); x += 66; p = c.r() < .5 ? p : -p; } x += c.rnd(110, 160); c.ground(x, 210); c.mob(x + 150); return x + 210; },
   // はね床から、高い鉄球へ
+  // ベルトコンベア。向かい風なら上の磁石の天井を使ってもいい
+  conveyor(c) { const d = c.r() < .6 ? -1 : 1, w = c.rnd(360, 460); c.ground(0, 150); c.solid(150, GY, w, 200, 0, 'conv', { conv: d * 115 }); c.plate(150 + w * .25, w * .5, c.pole(), 182); if (c.r() < .6) c.foe('crate', 150 + w * .7); let e = 150 + w; if (d > 0) e += c.rnd(90, 130); c.ground(e, 230); c.mob(e + 160); c.scrap(e + 40, 2); return e + 230; },
+  // 電気の床。光っている間は乗るとしびれる。上の天井に吸いついて渡ってもいい
+  zap(c) { const n = c.rnd(3, 4); c.ground(0, 160); let x = 160; for (let i = 0; i < n; i++) { c.solid(x, GY, 92, 200, 0, 'zap', { zap: true, off: i * .55 }); x += 92; if (i < n - 1) { c.ground(x, 34); x += 34; } } c.plate(130, x - 100, c.pole(), 180); c.ground(x, 230); c.mob(x + 160); return x + 230; },
+  // 極が入れ替わる床。光ったら、もうすぐ入れ替わる
+  flipper(c) { let x = 160, n = c.rnd(2, 3); c.ground(0, x); for (let i = 0; i < n; i++) { x += i ? c.rnd(80, 110) : 70; const p = c.pole(); c.plate(x, 70, p, GY, { flip: 1.2, p0: p, off: c.rnd(0, 4) * .3 }); x += 70; } x += c.rnd(90, 120); c.ground(x, 220); c.mob(x + 150); return x + 220; },
+  // 行ったり来たりする磁石の床に乗って、穴を渡る
+  mover(c) { const g = c.rnd(300, 380), p = c.pole(); c.ground(0, 170); const m = c.solid(172, GY, 86, 18, p, 'p', { mv: g - 90, off: c.rnd(0, 7) * .6 }); m.x0 = m.x; c.ground(170 + g, 230); c.mob(170 + g + 160); if (c.lv > 1) c.foe('drone', 170 + g / 2, 200); return 400 + g; },
   lift(c) { const p = c.pole(); c.ground(0, 160); c.plate(160, 70, p); const g = c.rnd(250, 290), y = c.rnd(30, 60); c.hook(230 + 95, y, c.r() < .5 ? p : -p); c.ground(230 + g, 240); c.bat(230 + g + 60); c.mob(230 + g + 170); return 470 + g; },
 };
-const SETS = [['yard', 'gaps', 'wall', 'ceiling', 'stones', 'swing'], ['yard', 'gaps', 'swing', 'ceiling', 'wall', 'stones', 'ceiling2', 'lift'], ['shaft', 'swing', 'lift', 'ceiling2', 'stones', 'shaft', 'yard', 'ceiling']];
+const SETS = [['yard', 'gaps', 'wall', 'ceiling', 'stones', 'swing', 'conveyor'], ['yard', 'gaps', 'swing', 'ceiling', 'wall', 'stones', 'ceiling2', 'lift', 'flipper'],
+  ['mover', 'swing', 'yard', 'conveyor', 'stones', 'ceiling', 'gaps', 'flipper'], ['shaft', 'swing', 'lift', 'ceiling2', 'stones', 'shaft', 'yard', 'ceiling', 'mover'], ['zap', 'flipper', 'shaft', 'conveyor', 'ceiling2', 'mover', 'swing', 'zap', 'lift']];
 const blank = () => ({ solids: [], hooks: [], foes: [], scraps: [], bats: [], deco: [], cps: [], hints: [], w: 0 });
 export function part(name, seed, lv) { const L = blank(), r = rng(seed); L.w = PARTS[name](ctx(L, 0, r, lv)); L.cps = [40]; return L; }
 function bossRoom(L, x, kind) {
   const w = 700, c = ctx(L, x, () => .5, 0); c.ground(0, w + 260); L.boss = { kind, x, w };
   if (kind === 'giant') { c.plate(100, 70, 1); c.plate(w - 170, 70, -1); }   // 両はしの磁石の床ではね飛んで、突進を飛びこえる
+  if (kind === 'crane' || kind === 'snake') { c.solid(150, 240, 90, 14, 0, 'b'); c.solid(w - 240, 240, 90, 14, 0, 'b'); }
   if (kind === 'core') { c.hook(190, 120, 1); c.hook(w - 190, 120, -1); c.solid(w / 2 - 50, 225, 100, 14, 0, 'b'); }
   L.cps.push(x - 60); L.exit = x + w + 170; return w + 260;
 }
 export function area(n, seed, bosses) {
-  const L = blank(), r = rng(seed), k = n % 3, set = SETS[k], cnt = 6 + Math.min(4, n); let x = 0, prev = '', bag = [];
+  const L = blank(), r = rng(seed), k = n % SETS.length, set = SETS[k], cnt = 6 + Math.min(4, n); let x = 0, prev = '', bag = [];
   L.solids.push({ x: -60, y: -600, w: 60, h: 1100, pole: 0, k: 'b' }); ctx(L, 0, r, 0).ground(0, 200); L.cps.push(60); x = 200;
   for (let i = 0; i < cnt; i++) {
     if (!bag.length) bag = [...set].sort(() => r() - .5); let j = bag.findIndex(b => b !== prev); if (j < 0) j = 0; const name = bag.splice(j, 1)[0]; prev = name; if (i) L.cps.push(x + 40);

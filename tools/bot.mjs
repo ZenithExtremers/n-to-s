@@ -2,13 +2,15 @@
 import { G, inp, start, update } from '../js/game.js'; import { solve } from './check.mjs'; 
 const rows = [], N = +process.argv[2] || 6, S = +process.argv[3] || 1; let stat;
 G.on = () => { };
-function path(goal) { const r = solve({ solids: G.L.solids.filter(s => s.x < goal + 300 && s.x + s.w > G.p.x - 400), hooks: G.L.hooks }, G.p.x, goal, 30000, G.p), q = []; for (let n = r.n; n?.prev; n = n.prev) q.unshift(n.a); return q; }
+function path(goal) { const r = solve({ solids: G.L.solids.filter(s => s.x < goal + 300 && s.x + s.w > G.p.x - 400), hooks: G.L.hooks, t0s: [G.t] }, G.p.x, goal, 30000, G.p), q = []; for (let n = r.n; n?.prev; n = n.prev) q.unshift(n.a); return q; }
 function boss() { // 人の反応に近づけるため、0.1秒ごとに決める
   const p = G.p, b = G.boss, L = G.L.boss, held = G.es.filter(e => e.held), a = { l: 0, r: 0, j: 0, s: 0 }, go = x => { if (x > p.x + 10) a.r = 1; else if (x < p.x - 10) a.l = 1; };
   if (!b) { a.r = 1; return a; }
   if (held.length && b.st !== 'in') { const d = Math.sign(b.x - p.x); if (p.face !== d) go(b.x); else a.s = 1; }
   else { const ir = G.es.filter(e => !e.boss && e.pole && !(e.flung > 0)).sort((x, y) => Math.abs(x.x - p.x) - Math.abs(y.x - p.x))[0], sc = G.items.filter(i => i.k === 'scrap').sort((x, y) => Math.abs(x.x - p.x) - Math.abs(y.x - p.x))[0]; if (ir && Math.abs(ir.x - p.x) < 120 && ir.pole === p.pole) a.s = 1; else if (G.scrap >= 3 && Math.hypot(b.x - p.x, b.y - p.y) < 320 && Math.random() < .3) a.s = 1; else go((ir && ir.y > 0 ? ir : sc || { x: L.x + 350 }).x); }
   if (b.t === 'press' && (b.st === 'shake' || b.st === 'fall') && Math.abs(b.x - p.x) < 110) { a.l = a.r = 0; const d = p.x < L.x + 130 ? 1 : p.x > L.x + L.w - 130 ? -1 : Math.sign(p.x - b.x) || 1; d > 0 ? a.r = 1 : a.l = 1; }
+  if (b.t === 'crane') { if ((b.st === 'shake' || b.st === 'fall') && Math.abs(b.x - p.x) < 90) { a.l = a.r = 0; (p.x < L.x + 130 ? 1 : p.x > L.x + L.w - 130 ? -1 : Math.sign(p.x - b.x) || 1) > 0 ? a.r = 1 : a.l = 1; return a; } if (b.st === 'rest' && Math.abs(b.x - p.x) < 140) { go(b.x); a.j = G.p.ground ? 1 : 0; return a; } if (b.tug && !held.length) a.s = 1; for (const k of G.bl) if (k.box && Math.abs(k.x - p.x) < 40) { a.l = a.r = 0; k.x > p.x ? a.l = 1 : a.r = 1; } }
+  if (b.t === 'snake' && !held.length) for (const s of b.segs || []) if (Math.hypot(s.x - p.x, s.y - p.y) < 70 && s.pole !== p.pole) { a.s = 1; break; }
   if (b.t === 'giant' && b.st === 'charge') { const pl = G.L.solids.filter(s => s.k === 'p' && s.x >= L.x - 1 && s.x < L.x + L.w).sort((x, y) => Math.abs(x.x + 35 - p.x) - Math.abs(y.x + 35 - p.x))[0]; a.l = a.r = 0; a.s = pl && p.pole !== pl.pole && Math.abs(pl.x + 35 - p.x) < 30 ? 1 : 0; if (pl) go(pl.x + 35); return a; }
   if (b.t === 'giant' && b.st === 'dizzy' && G.p.ground) { a.j = 1; go(b.x); return a; }
   if (b.t === 'giant' && Math.abs(b.x - p.x) < 150) { a.l = a.r = 0; const d = Math.sign(p.x - b.x) || 1, wall = p.x < L.x + 60 || p.x > L.x + L.w - 60; (wall ? -d : d) > 0 ? a.r = 1 : a.l = 1; if (wall || b.st === 'charge') a.j = 1; }

@@ -1,5 +1,5 @@
 import { VERSION, COL, AREAS } from './data.js';
-import { G, inp, start, update, reset } from './game.js';
+import { G, inp, start, update, reset, foe } from './game.js';
 import { scene, titleScene } from './draw.js';
 import { unlock, suspend, sfx, music, toggleSound, soundOn } from './audio.js';
 const $ = s => document.querySelector(s), app = $('#app'), cv = $('#cv'), c = cv.getContext('2d'), pad = $('#pad'), panel = $('#panel'), pauseB = $('#pause');
@@ -37,14 +37,16 @@ const on = (id, f) => { const b = $(id); if (b) b.onclick = () => { unlock(); sf
 const snd = () => `<button id="snd" class="sub">音：${soundOn() ? 'あり' : 'なし'}</button>`, bindSnd = () => on('#snd', () => { $('#snd').textContent = '音：' + (toggleSound() ? 'あり' : 'なし'); });
 function title() {
   if (reloadReady) return location.reload(); reset(); paused = false; music('title'); const s = store.get('save', null), b = store.get('best', null), first = !store.get('learned', false);
-  show(`<h1><b>N</b>と<i>S</i></h1><div class="btns">${s ? `<button id="cont">つづき<small>エリア${s.n + 1}　${AREAS[s.n % 3].name}</small></button>` : ''}<button id="go">${first ? 'はじめる' : s ? '最初から' : 'はじめる'}</button><div class="row">${first ? '' : '<button id="prac" class="sub">練習</button>'}${snd()}</div></div><p class="best">${b ? `最高 ${b.score}点　エリア${b.n + 1}まで` : ''}<span>v${VERSION}</span></p>`, 'title');
+  show(`<h1><b>N</b>と<i>S</i></h1><div class="btns">${s ? `<button id="cont">つづき<small>エリア${s.n + 1}　${AREAS[s.n % AREAS.length].name}</small></button>` : ''}<button id="go">${first ? 'はじめる' : s ? '最初から' : 'はじめる'}</button><div class="row">${first ? '' : '<button id="prac" class="sub">練習</button>'}${snd()}</div></div><p class="best">${b ? `最高 ${b.score}点　エリア${b.n + 1}まで` : ''}<span>v${VERSION}</span></p>`, 'title');
   on('#cont', () => play(s.n, s)); on('#go', () => play(first ? -1 : 0)); on('#prac', () => play(-1)); bindSnd();
 }
 function play(n, o) { start(n, o); paused = false; show(''); }
 function pause() { if (G.phase !== 'play' || paused) return; paused = true; show(`<h2>一時停止</h2><div class="btns"><button id="back">つづける</button><div class="row">${G.n < 0 ? '<button id="skip" class="sub">練習をとばす</button>' : ''}${snd()}<button id="quit" class="sub">タイトルへ</button></div></div>`, 'dim'); on('#back', resume); on('#quit', title); on('#skip', () => { store.set('learned', true); play(0); }); bindSnd(); }
 function resume() { paused = false; show(''); last = 0; }
 const record = () => { if (G.n < 0) return false; const b = store.get('best', null); if (b && b.score >= G.score && b.n >= G.n) return false; store.set('best', { score: Math.max(b?.score || 0, G.score), n: Math.max(b?.n || 0, G.n) }); return !b || G.score > b.score; };
+G.seen = store.get('seen', {});
 G.on = (k, d) => {
+  if (k === 'seen') store.set('seen', G.seen);
   if (k === 'area') { store.set('save', d); record(); store.set('learned', true); } if (k === 'practice') store.set('learned', true);
   if (k === 'over') { const r = record(), n = G.n, seed = G.seed; store.set('save', { n, seed, score: 0, kills: 0, hp: 5, scrap: 0 }); show(`<h2>${r ? '最高記録' : '力つきた'}</h2><p class="res"><b>${G.score}</b>点<span>エリア${n + 1}　倒した敵 ${G.kills}</span></p><div class="btns">${G.lostAtBoss ? '<button id="boss">ボスからやり直す<small>体力は満タン、点は0から</small></button>' : ''}<button id="again"${G.lostAtBoss ? ' class="sub"' : ''}>エリア${n + 1}をやり直す<small>点は0から</small></button><div class="row"><button id="new" class="sub">最初から</button><button id="quit" class="sub">タイトルへ</button></div></div>`, 'dim'); on('#again', () => play(n, { seed })); on('#boss', () => play(n, { seed, atBoss: true })); on('#new', () => play(0)); on('#quit', title); }
 };
@@ -62,5 +64,5 @@ if ('serviceWorker' in navigator && !/[?&]debug/.test(location.search)) {
   const had = !!navigator.serviceWorker.controller; navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(r => { check = () => r.update().catch(() => { }); check(); }).catch(() => { });
   navigator.serviceWorker.addEventListener('controllerchange', () => { if (!had) return; reloadReady = true; if (G.phase === 'title') location.reload(); });   // 遊んでいる途中では読み込み直さない
 }
-if (/[?&]debug/.test(location.search)) Object.assign(window, { G, inp, play, update, draw, stopLoop: () => { paused = true; } });
+if (/[?&]debug/.test(location.search)) Object.assign(window, { G, inp, foe, play, update, draw, stopLoop: () => { paused = true; } });
 resize(); title(); document.fonts?.load('20px Lubri', 'N極').then(draw); requestAnimationFrame(frame);

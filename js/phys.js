@@ -9,6 +9,15 @@ export function gap(x, y, s) {
   if (oy && !ox) return l >= 0 ? { nx: -1, ny: 0, d: l } : { nx: 1, ny: 0, d: r };
   return null;
 }
+// 時間で変わる足場：極が入れ替わる床（flip）、行き来する床（mv）、電気の床（zap）、ベルトコンベア（conv）
+export const CYCLE = 4.8;   // どの動きもこの秒数でひとめぐりする（通れるかの検査で使う）
+export function tick(solids, t) {
+  for (const s of solids) {
+    if (s.flip) { const k = (t + s.off) / s.flip; s.pole = s.p0 * (Math.floor(k) % 2 ? -1 : 1); s.warn = k % 1 > 1 - .32 / s.flip; }
+    if (s.mv) { const a = (t + s.off) / CYCLE * 6.2832; s.x = s.x0 + (1 - Math.cos(a)) / 2 * s.mv; s.v = Math.sin(a) / 2 * s.mv * 6.2832 / CYCLE; }
+    if (s.zap) { const k = ((t + s.off) % 2.4) / 2.4; s.on = k < .42; s.warn = k > .82; }
+  }
+}
 export function step(p, solids, hooks, i, dt) {
   const dir = (i.r ? 1 : 0) - (i.l ? 1 : 0); if (dir) p.face = dir;
   p.lockT -= dt; p.detach -= dt; p.coy -= dt; p.buf -= dt; if (p.lockT <= 0) p.lock = null; if (i.jp) p.buf = .12;
@@ -56,7 +65,7 @@ export function step(p, solids, hooks, i, dt) {
   if (p.cut && p.vy < 0 && !i.j) { p.vy *= .55; p.cut = false; } if (p.vy >= 0) p.cut = false;
   p.vx += ax * dt; p.vy = Math.min(P.fall, p.vy + ay * dt);
   // 移動とぶつかり
-  const py = p.vy; p.x += p.vx * dt; for (const s of solids) if (hit(p.x, p.y, s)) { if (p.vx > 0) p.x = s.x - HW; else if (p.vx < 0) p.x = s.x + s.w + HW; if (p.hook) p.vx *= -.3; else p.vx = 0; }
+  const py = p.vy, ride = p.ground && p.gs ? (p.gs.conv || 0) + (p.gs.v || 0) : 0; p.x += (p.vx + ride) * dt; for (const s of solids) if (hit(p.x, p.y, s)) { if (p.vx > 0) p.x = s.x - HW; else if (p.vx < 0) p.x = s.x + s.w + HW; if (p.hook) p.vx *= -.3; else p.vx = 0; }
   p.y += p.vy * dt; const wasG = p.ground; p.ground = false; p.gs = null;
   for (const s of solids) if (hit(p.x, p.y, s)) { if (p.vy > 0) { p.y = s.y - HH; p.ground = true; p.gs = s; p.hook = null; } else if (p.vy < 0) p.y = s.y + s.h + HH; p.vy = 0; }
   if (p.ground && !wasG) p.ev.push(py > 300 ? 'land' : 'step');
