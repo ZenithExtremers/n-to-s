@@ -62,7 +62,7 @@ function bossRoom(L, x, kind) {
   if (kind === 'giant') { c.plate(100, 70, 1); c.plate(w - 170, 70, -1); }   // 両はしの磁石の床ではね飛んで、突進を飛びこえる
   if (kind === 'train') for (let i = 0; i < 4; i++) c.plate(20 + i * 168, 160, i % 2 ? -1 : 1, 182, { flip: 3, p0: i % 2 ? -1 : 1, off: 0 });
   if (kind === 'ship') for (let i = 0; i < 4; i++) c.hook(130 + i * 147, 186, i % 2 ? -1 : 1);
-  if (kind === 'golem') { c.solid(60, 240, 80, 14, 0, 'b'); c.solid(w - 140, 240, 80, 14, 0, 'b'); }
+  if (kind === 'golem') { c.plate(100, 70, 1); c.plate(w - 170, 70, -1); }   // 両はしの磁石の床ではね飛んで、ゴーレムを飛びこえる
   if (kind === 'crane' || kind === 'snake') { c.solid(150, 240, 90, 14, 0, 'b'); c.solid(w - 240, 240, 90, 14, 0, 'b'); }
   if (kind === 'core') { c.hook(190, 120, 1); c.hook(w - 190, 120, -1); c.solid(w / 2 - 50, 225, 100, 14, 0, 'b'); }
   L.cps.push(x - 60); L.exit = x + w + 170; return w + 260;

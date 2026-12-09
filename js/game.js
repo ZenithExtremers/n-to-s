@@ -38,7 +38,7 @@ function explode(x, y) { burst(x, y, 26, 0, 340); ring(x, y, 0, 90, .45); ring(x
 function damage(e, d) {
   if (!live(e) || e.st === 'in' || e.st === 'die') return;
   if (e.t === 'shield' && Math.sign(G.p.x - e.x) === e.face && G.p.y > e.y - 24) { sfx('metal'); ring(e.x + e.face * 14, e.y, e.sp, 30); return; }   // 盾で防ぐ
-  if (e.t === 'golem' && e.blocks) { const on = e.blocks.filter(q => q.on); if (on.length >= 6) { const q = on[Math.random() * on.length | 0]; q.on = false; burst(q.x, q.y, 12, q.pole, 240); sfx('metal'); word(e.x, e.y - 70, 'はがれた'); shake(4); return; } }   // ブロックが多いうちは、はがれるだけ
+  if (e.t === 'golem' && e.blocks) { const on = e.blocks.filter(q => q.on); if (on.length >= 4) { const q = on[Math.random() * on.length | 0]; q.on = false; burst(q.x, q.y, 12, q.pole, 240); sfx('metal'); word(e.x, e.y - 70, 'はがれた'); shake(4); return; } }   // ブロックが多いうちは、はがれるだけ
   if (e.st === 'dizzy') { d *= 2; word(e.x, e.y - 80, 'ふらつき中！'); } e.hp -= d; e.hit = .12; shake(e.boss ? 5 : 3);
   if (e.hp > 0) { sfx(e.pole ? 'metal' : 'wood'); return; }
   if (e.boss) { e.hp = .001; e.st = 'die'; e.tm = 1.6; e.ph = 0; G.bl = []; for (const o of G.es) if (!o.boss) kill(o); music(null); sfx('bossdown'); G.stop = .25; return; } kill(e);
@@ -183,18 +183,17 @@ function bosses(e, dt) {
       if (G.phase === 'play' && Math.hypot(p.x - sg.x, p.y - sg.y) < sg.r + 11) { if (pole === -p.pole) hurt(Math.sign(p.x - sg.x) || 1); else if (G.inv <= 0) { p.vx = (Math.sign(p.x - sg.x) || 1) * 260; p.vy = Math.min(p.vy, -200); } }
     }
   } else if (e.t === 'golem') {
-    // 鉄塊ゴーレム：まわりのブロックは、ちがう色なら引きはがして持てる。ブロックが5つ以下になると本体に効く。着地のあとはふらつく
+    // 鉄塊ゴーレム：まわりのブロックは、ちがう色なら引きはがして持てる。ブロックが3つ以下になると本体に効く
     if (!e.blocks) e.blocks = Array.from({ length: 8 }, (_, i) => ({ a: i / 8 * 6.283, pole: i % 2 ? 1 : -1, on: true, rip: 0 }));
     if (e.drop < 0 && e.st !== 'in') { e.drop = 5; drop(['scrap', 'iron']); }
-    if (e.st !== 'in' && e.st !== 'dizzy') { e.rg = (e.rg ?? 6) - dt; if (e.rg < 0) { e.rg = 5 / sp; const q = e.blocks.find(q => !q.on); if (q) { q.on = true; q.pole = Math.random() < .5 ? 1 : -1; ring(q.x || e.x, q.y || e.y, q.pole, 30); } } }
+    if (e.st !== 'in') { e.rg = (e.rg ?? 4) - dt; if (e.rg < 0) { e.rg = 2.6 / sp; const q = e.blocks.find(q => !q.on); if (q) { q.on = true; q.pole = Math.random() < .5 ? 1 : -1; ring(q.x || e.x, q.y || e.y, q.pole, 30); } } }
     const nh = G.es.filter(o => o.held).length;
-    for (const q of e.blocks) { q.x = e.x + Math.cos(q.a + e.ph * .5) * 52; q.y = e.y + Math.sin(q.a + e.ph * .5) * 52; q.tug = 0; if (!q.on) continue; if (e.st !== 'in' && q.pole === -p.pole && Math.hypot(p.x - q.x, p.y - q.y) < 190 && nh < 3 && G.phase === 'play' && G.inv < P.inv - .3) { q.rip += dt; q.tug = 1; if (q.rip > .4) { q.on = false; q.rip = 0; const c = foe('crate', q.x, q.y, q.pole); c.held = true; c.heldT = 0; sfx('stick'); ring(q.x, q.y, q.pole, 40); break; } } else q.rip = Math.max(0, q.rip - dt); }
+    for (const q of e.blocks) { q.x = e.x + Math.cos(q.a + e.ph * .5) * 52; q.y = e.y + Math.sin(q.a + e.ph * .5) * 52; q.tug = 0; if (!q.on) continue; if (e.st !== 'in' && q.pole === -p.pole && Math.hypot(p.x - q.x, p.y - q.y) < 150 && nh < 3 && G.phase === 'play' && G.inv < P.inv - .3) { q.rip += dt; q.tug = 1; if (q.rip > .8) { q.on = false; q.rip = 0; const c = foe('crate', q.x, q.y, q.pole); c.held = true; c.heldT = 0; sfx('stick'); ring(q.x, q.y, q.pole, 40); break; } } else q.rip = Math.max(0, q.rip - dt); }
     const fy = GY - e.h / 2;
     if (e.st === 'in') { e.vy += 1800 * dt; e.y += e.vy * dt; if (e.y > fy) { e.y = fy; e.vy = 0; shake(14); sfx('slam'); e.st = 'walk'; e.tm = 1.6; } }
-    else if (e.st === 'walk') { e.face = Math.sign(p.x - e.x) || 1; e.x += e.face * 40 * sp * dt; e.x = Math.max(l, Math.min(r, e.x)); if (BOX(p, P.w, P.h, { ...e, w: e.w * .7, h: e.h * .7 }) && p.y > e.y - 30) { p.x = e.x + (Math.sign(p.x - e.x) || 1) * (e.w * .35 + 9); p.vx = 0; } if (e.tm < 0) { e.st = 'crouch'; e.tm = .55 / sp; sfx('warn'); } }
-    else if (e.st === 'crouch') { if (e.tm < 0) { e.st = 'hop'; e.vy = -640; e.vx = Math.max(-260, Math.min(260, (p.x - e.x) * 1.1)); } }
-    else if (e.st === 'hop') { e.vy += 1800 * dt; e.x += e.vx * dt; e.y += e.vy * dt; e.x = Math.max(l, Math.min(r, e.x)); touch(.75); if (e.y > fy) { e.y = fy; shake(14); sfx('slam'); burst(e.x, GY, 20, 0, 300); for (const s of [-1, 1]) G.bl.push({ wave: true, x: e.x + s * e.w / 2, y: GY - 12, vx: s * 230 * sp, vy: 0, pole: 0, own: e, life: 3 }); e.st = 'dizzy'; e.tm = 1.4; } }
-    else if (e.st === 'dizzy') { if (e.tm < 0) { e.st = 'walk'; e.tm = R(1.8, 2.8) / sp; } }
+    else if (e.st === 'walk') { e.face = Math.sign(p.x - e.x) || 1; e.x += e.face * 46 * sp * dt; e.x = Math.max(l, Math.min(r, e.x)); touch(.7); if (e.tm < 0) { e.st = 'crouch'; e.tm = .55 / sp; sfx('warn'); } }
+    else if (e.st === 'crouch') { touch(.7); if (e.tm < 0) { e.st = 'hop'; e.vy = -640; e.vx = Math.max(-260, Math.min(260, (p.x - e.x) * 1.1)); } }
+    else if (e.st === 'hop') { e.vy += 1800 * dt; e.x += e.vx * dt; e.y += e.vy * dt; e.x = Math.max(l, Math.min(r, e.x)); touch(.75); if (e.y > fy) { e.y = fy; shake(14); sfx('slam'); burst(e.x, GY, 20, 0, 300); for (const s of [-1, 1]) G.bl.push({ wave: true, x: e.x + s * e.w / 2, y: GY - 12, vx: s * 230 * sp, vy: 0, pole: 0, own: e, life: 3 }); e.st = 'walk'; e.tm = R(1.6, 2.6) / sp; } }
   } else if (e.t === 'train') {
     // 暴走列車：右から走ってきて部屋を走りぬける。3回に1回、まん中で止まる（そのあいだはダメージ2倍）
     const lx = b.x - 280, rx = b.x + b.w + 280, cm = b.x + b.w / 2, fy = GY - e.h / 2;
