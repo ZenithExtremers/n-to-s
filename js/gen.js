@@ -36,7 +36,7 @@ const blank = () => ({ solids: [], hooks: [], foes: [], scraps: [], bats: [], de
 export function part(name, seed, lv) { const L = blank(), r = rng(seed); L.w = PARTS[name](ctx(L, 0, r, lv)); L.cps = [40]; return L; }
 function bossRoom(L, x, kind) {
   const w = 700, c = ctx(L, x, () => .5, 0); c.ground(0, w + 260); L.boss = { kind, x, w };
-  if (kind === 'giant') { c.solid(110, 205, 90, 14, 0, 'b'); c.solid(w - 200, 205, 90, 14, 0, 'b'); }
+  if (kind === 'giant') { c.plate(100, 70, 1); c.plate(w - 170, 70, -1); }   // 両はしの磁石の床ではね飛んで、突進を飛びこえる
   if (kind === 'core') { c.hook(190, 120, 1); c.hook(w - 190, 120, -1); c.solid(w / 2 - 50, 225, 100, 14, 0, 'b'); }
   L.cps.push(x - 60); L.exit = x + w + 170; return w + 260;
 }

@@ -16,24 +16,24 @@ const shake = n => { G.shake = Math.max(G.shake, n); }, say = (a, b = '', d = 2.
 
 // ---------- 始まりと終わり ----------
 export function start(n, o = {}) {
-  G.n = n; G.score = o.score || 0; G.kills = o.kills || 0; G.hp = o.hp || P.hp; G.scrap = o.scrap || 0; load(o.seed || (Math.random() * 1e9 | 0)); G.phase = 'play';
+  G.n = n; G.atBoss = o.atBoss; G.score = o.score || 0; G.kills = o.kills || 0; G.hp = o.hp || P.hp; G.scrap = o.scrap || 0; load(o.seed || (Math.random() * 1e9 | 0)); G.phase = 'play';
 }
 function load(seed) {
   G.seed = seed; const L = G.L = G.n < 0 ? practice() : area(G.n, seed, AREAS.map(a => a.boss)); Object.assign(G, { es: [], bl: [], sh: [], fx: [], items: [], boss: null, met: false, locked: false, inv: 1, cp: 0, done: false, wait: 0, dust: 0 });
   for (const f of L.foes) foe(f.t, f.x, f.y, f.pole); for (const s of L.scraps) G.items.push({ k: 'scrap', ...s, ph: R(0, 6) }); for (const b of L.bats) G.items.push({ k: 'bat', ...b, ph: R(0, 6) });
-  const pole = G.p.pole; G.p = newPlayer(L.cps[0], GY - 15); G.p.pole = G.n < 0 ? 1 : pole; setPole(G.p.pole); G.cam.x = 0; G.cam.y = BASE;
+  const pole = G.p.pole; G.p = newPlayer(G.atBoss ? L.boss.x - 60 : L.cps[0], GY - 15); if (G.atBoss) { G.cp = L.cps.length - 1; G.atBoss = false; } G.p.pole = G.n < 0 ? 1 : pole; setPole(G.p.pole); G.cam.x = 0; G.cam.y = BASE;
   say(G.n < 0 ? '練習' : `エリア${G.n + 1}　${info().name}`, G.n < 0 ? '極を切り替えて進もう' : loop() ? `${loop() + 1}周目` : ''); music(G.n < 0 ? 0 : G.n % 3); if (G.n >= 0) G.on('area', { n: G.n, seed, score: G.score, kills: G.kills, hp: G.hp, scrap: G.scrap });
 }
 function next() { const was = G.n; if (G.n >= 0) { G.score += 1000; G.hp = Math.min(P.hp, G.hp + 2); } else { G.score = 0; G.kills = 0; G.hp = P.hp; G.on('practice'); } G.n = was + 1; load(Math.random() * 1e9 | 0); sfx('clear'); }
 export function hurt(dx = -G.p.face, pit = false) {
   const p = G.p; if (G.inv > 0 && !pit || G.phase !== 'play') return; G.hp--; G.inv = P.inv; shake(9); G.flash = .25; sfx('hurt'); burst(p.x, p.y, 14, p.pole); p.hook = null; if (!pit) { p.vx = dx * 230; p.vy = -270; p.ground = false; p.detach = .25; G.stop = .07; }
-  if (G.n < 0) G.hp = Math.max(1, G.hp); if (G.hp <= 0) { G.phase = 'over'; G.over = 0; burst(p.x, p.y, 40, p.pole, 380); ring(p.x, p.y, p.pole, 140, .6); music(null); sfx('over'); }
+  if (G.n < 0) G.hp = Math.max(1, G.hp); if (G.hp <= 0) { G.phase = 'over'; G.over = 0; G.lostAtBoss = !!G.met; burst(p.x, p.y, 40, p.pole, 380); ring(p.x, p.y, p.pole, 140, .6); music(null); sfx('over'); }
 }
 
 // ---------- 敵へのダメージ ----------
 const PT = { iron: 100, flip: 200, drone: 150, wood: 120, rubber: 200, crate: 0 };
 function damage(e, d) {
-  if (!live(e) || e.st === 'in' || e.st === 'die') return; e.hp -= d; e.hit = .12; shake(e.boss ? 5 : 3);
+  if (!live(e) || e.st === 'in' || e.st === 'die') return; if (e.st === 'dizzy') { d *= 2; word(e.x, e.y - 80, 'ふらつき中！'); } e.hp -= d; e.hit = .12; shake(e.boss ? 5 : 3);
   if (e.hp > 0) { sfx(e.pole ? 'metal' : 'wood'); return; }
   if (e.boss) { e.hp = .001; e.st = 'die'; e.tm = 1.6; e.ph = 0; G.bl = []; for (const o of G.es) if (!o.boss) kill(o); music(null); sfx('bossdown'); G.stop = .25; return; } kill(e);
 }
@@ -122,12 +122,12 @@ function bosses(e, dt) {
   } else if (e.t === 'giant') {
     if (e.drop < 0 && e.st !== 'in') { e.drop = 2.9; drop(['scrap', 'scrap', 'iron', 'iron', 'crate']); }
     if (e.st === 'in') { if (e.tm < 0) { e.st = 'walk'; e.tm = 1.5; } }
-    else if (e.st === 'walk') { e.face = Math.sign(p.x - e.x) || 1; e.x += e.face * 62 * sp * dt; touch(.7); if (e.tm < 0) { const d = Math.abs(p.x - e.x); e.st = d < 150 ? 'smash' : Math.random() < .55 ? 'throw' : 'charge'; e.tm = e.st === 'smash' ? .75 / sp : .7 / sp; e.done = false; sfx('warn'); } }
-    else if (e.st === 'smash') { if (e.tm < 0 && !e.done) { e.done = true; shake(12); sfx('slam'); burst(e.x + e.face * 85, GY, 18, 0, 300); if (Math.abs(p.x - e.x - e.face * 75) < 70 && p.y > GY - 95) hurt(e.face); } if (e.tm < -.7) { e.st = 'walk'; e.tm = R(.8, 1.6); } touch(.7); }
-    else if (e.st === 'throw') { if (e.tm < 0 && !e.done) { e.done = true; sfx('swish'); for (let i = 0; i < 2 + (e.hp < e.max / 2); i++) G.bl.push({ log: true, x: e.x, y: e.y - 60, vx: (p.x - e.x) * (.75 + i * .3), vy: -430 - i * 40, pole: 0, own: e, life: 4 }); } if (e.tm < -.5) { e.st = 'walk'; e.tm = R(.8, 1.6); } touch(.7); }
-    else if (e.st === 'charge') { if (e.tm < 0) { e.x += e.face * 330 * sp * dt; part(e.x - e.face * 30, GY - 4, { c: 0, d: .4, r: 5, vy: -40 }); touch(.8); if (e.x < l || e.x > r) { shake(12); sfx('slam'); e.st = 'dizzy'; e.tm = 1.6; } } }
+    else if (e.st === 'walk') { e.face = Math.sign(p.x - e.x) || 1; e.x += e.face * 62 * sp * dt; if (BOX(p, P.w, P.h, { ...e, w: e.w * .7, h: e.h * .7 }) && p.y > e.y - 40) { p.x = e.x + (Math.sign(p.x - e.x) || 1) * (e.w * .35 + 9); p.vx = 0; } if (e.tm < 0) { const d = Math.abs(p.x - e.x); e.st = d < 150 ? 'smash' : Math.random() < .55 ? 'throw' : 'charge'; e.tm = e.st === 'smash' ? .75 / sp : e.st === 'charge' ? 1.15 / sp : .7 / sp; e.done = false; sfx('warn'); } }
+    else if (e.st === 'smash') { if (e.tm < 0 && !e.done) { e.done = true; shake(12); sfx('slam'); burst(e.x + e.face * 85, GY, 18, 0, 300); if (Math.abs(p.x - e.x - e.face * 75) < 70 && p.y > GY - 95) hurt(e.face); } if (e.tm < -.7) { e.st = 'walk'; e.tm = R(.8, 1.6); } }
+    else if (e.st === 'throw') { if (e.tm < 0 && !e.done) { e.done = true; sfx('swish'); for (let i = 0; i < 2 + (e.hp < e.max / 2); i++) G.bl.push({ log: true, x: e.x, y: e.y - 60, vx: (p.x - e.x) * (.75 + i * .3), vy: -430 - i * 40, pole: 0, own: e, life: 4 }); } if (e.tm < -.5) { e.st = 'walk'; e.tm = R(.8, 1.6); } }
+    else if (e.st === 'charge') { if (e.tm < 0) { e.x += e.face * 330 * sp * dt; part(e.x - e.face * 30, GY - 4, { c: 0, d: .4, r: 5, vy: -40 }); touch(.8); if (e.x < l || e.x > r) { shake(12); sfx('slam'); e.st = 'dizzy'; e.tm = 2.4; } } }
     else if (e.st === 'dizzy') { if (e.tm < 0) { e.st = 'walk'; e.tm = 1; } } e.x = Math.max(l, Math.min(r, e.x));
-    if (e.st !== 'in' && BOX(p, P.w, P.h, e) && p.vy > 60 && p.y < e.y - 48) { p.vy = -520; damage(e, DMG.stomp); }
+    if (e.st !== 'in' && BOX(p, P.w, P.h, e) && p.vy > 60 && p.y < e.y - 48) { p.vy = -520; damage(e, e.st === 'dizzy' ? 3 : DMG.stomp); }
   } else {
     if (e.drop < 0 && e.st !== 'in') { e.drop = 5; drop(['crate', 'scrap']); }
     if (e.st === 'in') { e.y += (110 - e.y) * dt * 3; if (e.tm < 0) { e.st = 'move'; e.tm = 1; e.tx = b.x + 350; e.ty = 110; } }
