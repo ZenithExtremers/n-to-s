@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>NとS</title>
+<meta name="description" content="N極とS極を切り替えて、磁力で飛び回る横スクロールアクション。">
+<meta name="theme-color" content="#080a10">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="NとS">
+<meta property="og:title" content="NとS">
+<meta property="og:image" content="https://zenithextremers.github.io/n-to-s/icons/icon-512.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="preload" href="fonts/lubri.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div id="app">
+  <canvas id="cv"></canvas>
+  <div id="pad" hidden>
+    <div class="b" id="bl"><svg viewBox="0 0 24 24"><path d="M17 3v18L4 12z"/></svg></div>
+    <div class="b" id="br"><svg viewBox="0 0 24 24"><path d="M7 3v18l13-9z"/></svg></div>
+    <div class="b" id="bj">ジャンプ</div>
+    <div class="b" id="bs"><span>N</span></div>
+  </div>
+  <button id="pause" hidden aria-label="一時停止"><i></i></button>
+  <main id="panel"></main>
+</div>
+<div id="safe"></div>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
