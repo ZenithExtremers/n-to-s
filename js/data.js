@@ -1,5 +1,5 @@
 // 数値は全部ここ。極は N=1（赤）、S=-1（青）、なし=0
-export const VERSION = '1.2.2';
+export const VERSION = '1.2.3';
 export const COL = { 1: '#ff3b4e', '-1': '#2f7bff', 0: '#cfd4dd' };
 export const LIGHT = { 1: '#ff9aa3', '-1': '#8fb8ff', 0: '#ffffff' };
 export const P = {

@@ -65,3 +65,6 @@ js/data.js の VERSION と sw.js の VER を両方上げて main に直接 push 
 
 ## 次にやること
 実機で遊んだ感想で、ボスの体力（BOSS_HP）、敵の数（gen.js の mob）、ボタンの大きさ（main.js の layout）を調整する
+
+## v1.2.3（2026-12-12）
+- BGM・効果音を、開いたらすぐ用意（ホーム画面に追加したAndroidなどはさわらなくても鳴る）。鳴らせない端末でも、画面のどこを最初にさわっても鳴りはじめる（指を離したとき＝pointerup・touchend も見る）
