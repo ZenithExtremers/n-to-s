@@ -68,3 +68,7 @@ js/data.js の VERSION と sw.js の VER を両方上げて main に直接 push 
 
 ## v1.2.3（2026-12-12）
 - BGM・効果音を、開いたらすぐ用意（ホーム画面に追加したAndroidなどはさわらなくても鳴る）。鳴らせない端末でも、画面のどこを最初にさわっても鳴りはじめる（指を離したとき＝pointerup・touchend も見る）
+
+## ゼニス共和国から呼ばれるモード（2026-12-13）
+- `?republic=1` を付けて iframe で開かれると「国立発電所（エリア1を1回、点数＋進んだ距離）」になる。ふだんのセーブには書きこまない。終わったら親に zenith-result（score・text）を送り、「国へ報告する」で zenith-close
+- 評価の基準はゼニス共和国の agencies.js の grades
